@@ -40,8 +40,8 @@ claude plugin install ebb@ebb
 
 Then restart Claude Code.
 
-- The band above the prompt shows one card: `el corazón  │  y: Forgot  u: Got it  i: Skip`.
-- Got it brings the next card at once. Forgot shows the answer, with the note's hint if it has one: `el corazón — heart  │  y: Next`.
+- The band above the prompt shows one card, `el corazón`, and its buttons on the row below: `⎿  y: Forgot  u: Got it  i: Skip`.
+- Got it brings the next card at once. Forgot shows the answer, with the note's hint if it has one: `el corazón — heart`, and Next takes the place of Forgot.
 - The `🌊 ebb` button under the prompt hides the band and shows it again.
 
 To update, open `/plugin` in Claude Code, or run:

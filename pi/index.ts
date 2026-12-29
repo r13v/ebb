@@ -4,7 +4,14 @@
 import { homedir } from 'node:os'
 
 import type { ExtensionAPI, ExtensionContext, Theme } from '@earendil-works/pi-coding-agent'
-import { type KeyId, MouseRegion, matchesKey, truncateToWidth, visibleWidth } from '@earendil-works/pi-tui'
+import {
+  type KeyId,
+  MouseRegion,
+  matchesKey,
+  truncateToWidth,
+  visibleWidth,
+  wrapTextWithAnsi,
+} from '@earendil-works/pi-tui'
 
 import {
   type BandView,
@@ -35,8 +42,11 @@ const keyLabel = (key: KeyId) => (process.platform === 'darwin' ? key.replace('s
 
 type Action = 'forgot' | 'got' | 'skip' | 'next'
 
-/** A piece of the band line; a piece with an action is a button that a click presses. */
-type Part = { text: string; action?: Action }
+/** A button of the band, pressed by its key or a click. */
+type Button = { text: string; action: Action }
+
+/** The text of the card and, on the last row under it, the buttons: the length of the text does not move them. */
+type Band = { text: string; buttons: Button[] }
 
 const files = fileHost(homedir(), dataDir(homedir(), process.env.XDG_DATA_HOME))
 // The person's settings of the extension, beside the data: whether they hid the band, and their own keys.
@@ -59,63 +69,71 @@ const textOf = (content: { type: string; text?: string }[]) =>
     .map(c => c.text)
     .join('')
 
-/** The pieces of the band; none while it is paused or without a card. */
-const bandParts = (v: BandView, theme: Theme, keys: Keys): Part[] | undefined => {
-  if (v.kind === 'error') return [{ text: theme.fg('error', `ebb: cannot read the data: ${v.error}`) }]
+/** What the band shows; nothing while it is paused or without a card. */
+const bandOf = (v: BandView, theme: Theme, keys: Keys): Band | undefined => {
+  if (v.kind === 'error') return { text: theme.fg('error', `ebb: cannot read the data: ${v.error}`), buttons: [] }
   if (v.kind === 'no-deck')
-    return [{ text: theme.fg('dim', 'ebb: /ebb add <topic> or /ebb install <file or URL> to get cards') }]
+    return { text: theme.fg('dim', 'ebb: /ebb add <topic> or /ebb install <file or URL> to get cards'), buttons: [] }
   if (v.kind === 'none') return undefined
 
   const f = v.face
-  const bar = { text: `  ${theme.fg('dim', '│')}  ` }
-  const button = (key: KeyId, label: string, action: Action): Part => ({
+  const button = (key: KeyId, label: string, action: Action): Button => ({
     text: `${theme.fg('accent', keyLabel(key))} ${label}`,
     action,
   })
-  const gap = { text: '  ' }
   if (v.isRevealed) {
     const hint = f.hint ? theme.fg('dim', ` (${f.hint})`) : ''
-    return [{ text: `${theme.bold(f.ask)} — ${f.answer}${hint}` }, bar, button(keys.forgot, 'Next', 'next')]
+    return {
+      text: `${theme.bold(f.ask)} — ${f.answer}${hint}`,
+      buttons: [button(keys.forgot, 'Next', 'next')],
+    }
   }
 
-  return [
-    { text: theme.bold(f.ask) },
-    bar,
-    button(keys.forgot, 'Forgot', 'forgot'),
-    gap,
-    button(keys.got, 'Got it', 'got'),
-    gap,
-    button(keys.skip, 'Skip', 'skip'),
-  ]
+  return {
+    text: theme.bold(f.ask),
+    buttons: [
+      button(keys.forgot, 'Forgot', 'forgot'),
+      button(keys.got, 'Got it', 'got'),
+      button(keys.skip, 'Skip', 'skip'),
+    ],
+  }
 }
+
+const BUTTON_GAP = '  '
+// Hangs the buttons under the text, as Claude Code hangs a tip under its spinner.
+const BUTTON_LEAD = `⎿${BUTTON_GAP}`
 
 /**
- * The band as one line, indented as pi indents a widget, with the columns of its buttons. pi passes a
- * click only in its fullscreen mode, so every button also has a key.
+ * The band as the text and the row of buttons, indented as pi indents a widget. pi passes a click only in
+ * its fullscreen mode, so every button also has a key.
  */
-const bandWidget = (parts: Part[], press: (action: Action) => void) => (_tui: unknown, _theme: Theme) => {
-  let buttons: { from: number; to: number; action: Action }[] = []
-  const line = {
-    render: (width: number) => {
-      let column = 1
-      buttons = []
-      for (const part of parts) {
-        const partWidth = visibleWidth(part.text)
-        if (part.action) buttons.push({ from: column, to: column + partWidth, action: part.action })
-        column += partWidth
-      }
-      return [truncateToWidth(` ${parts.map(p => p.text).join('')}`, width)]
-    },
-    invalidate: () => undefined,
-  }
+const bandWidget =
+  ({ text, buttons }: Band, press: (action: Action) => void) =>
+  (_tui: unknown, theme: Theme) => {
+    let column = 1 + visibleWidth(BUTTON_LEAD)
+    const spans = buttons.map(({ text: label, action }) => {
+      const from = column
+      const to = from + visibleWidth(label)
+      column = to + visibleWidth(BUTTON_GAP)
+      return { from, to, action }
+    })
+    const buttonRow = buttons.length ? [theme.fg('dim', BUTTON_LEAD) + buttons.map(b => b.text).join(BUTTON_GAP)] : []
 
-  return new MouseRegion(line, event => {
-    const hit = buttons.find(b => event.x >= b.from && event.x < b.to)
-    if (event.type !== 'click' || event.button !== 'left' || !hit) return undefined
-    press(hit.action)
-    return { handled: true }
-  })
-}
+    const lines = {
+      render: (width: number) => {
+        const textRows = wrapTextWithAnsi(text, Math.max(1, width - 1))
+        return [...textRows, ...buttonRow].map(row => truncateToWidth(` ${row}`, width))
+      },
+      invalidate: () => undefined,
+    }
+
+    return new MouseRegion(lines, event => {
+      const hit = event.y === event.height - 1 && spans.find(s => event.x >= s.from && event.x < s.to)
+      if (event.type !== 'click' || event.button !== 'left' || !hit) return undefined
+      press(hit.action)
+      return { handled: true }
+    })
+  }
 
 export default async function ebb(pi: ExtensionAPI) {
   // Shortcuts are registered while pi loads the extension, so the keys are read here, once.
@@ -127,8 +145,8 @@ export default async function ebb(pi: ExtensionAPI) {
   const draw = async () => {
     if (!ctx?.hasUI) return
     const ui = ctx.ui
-    const parts = isHidden ? undefined : bandParts(await session.bandView(host), ui.theme, keys)
-    ui.setWidget(WIDGET, parts && bandWidget(parts, action => void press(action)))
+    const band = isHidden ? undefined : bandOf(await session.bandView(host), ui.theme, keys)
+    ui.setWidget(WIDGET, band && bandWidget(band, action => void press(action)))
   }
 
   const host: Host = {

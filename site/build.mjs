@@ -122,8 +122,8 @@ button.copy.done { background: var(--ink); color: var(--bg); }
 .term .meta { color: var(--term-dim); }
 .term .band { margin-top: 14px; color: var(--term-dim); }
 .term .band b { color: var(--term-ink); font-weight: 500; }
-.term .band .btn { color: var(--term-ink); margin-left: 10px; }
-.term .band .sep { margin-left: 10px; }
+.term .band .lead { margin-right: 10px; }
+.term .band .btn { color: var(--term-ink); margin-right: 10px; }
 .term .band .btn i { color: var(--accent); font-style: normal; }
 .term .grades { display: none; }
 .term .band.on .grades { display: block; }
@@ -207,8 +207,8 @@ pre .k { color: var(--accent); }
       <div class="tool">⏺ <b>Bash</b> npm test -- login</div>
       <div class="reply"><span class="spin" id="spin">✻</span> <span class="word">Noodling</span><span class="meta">… (12s · ↓ 1.4k tokens)</span></div>
       <div class="band" id="band">
-        <div class="ask"><b id="front">el corazón</b><span class="sep">│</span><span class="btn"><i>y</i>: Forgot</span><span class="btn"><i>u</i>: Got it</span><span class="btn"><i>i</i>: Skip</span></div>
-        <div class="grades"><b id="pair">el corazón — heart</b><span class="hint" id="hint"></span><span class="sep">│</span><span class="btn"><i>y</i>: Next</span></div>
+        <div class="ask"><b id="front">el corazón</b><br><span class="lead">⎿</span><span class="btn"><i>y</i>: Forgot</span><span class="btn"><i>u</i>: Got it</span><span class="btn"><i>i</i>: Skip</span></div>
+        <div class="grades"><b id="pair">el corazón — heart</b><span class="hint" id="hint"></span><br><span class="lead">⎿</span><span class="btn"><i>y</i>: Next</span></div>
       </div>
       <div class="prompt">❯<span class="foot">🌊 ebb</span></div>
     </div>

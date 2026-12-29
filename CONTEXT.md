@@ -31,7 +31,7 @@ _Avoid_: Reverse card
 **Review**: A graded answer to a card in the band: Forgot (FSRS Again) or Got it (FSRS Good). Only reviews change the schedule.
 _Avoid_: Practice
 
-**Band**: The line above the prompt that shows one card at a time, where the user grades or skips it.
+**Band**: The area above the prompt that shows one card at a time, where the user grades or skips it.
 _Avoid_: Study pane, study session, widget
 
 **Skip**: Putting the card in the band aside for this session without a review; it comes back when no other card is left.

@@ -179,10 +179,11 @@ test('a shortcut grades the card in the band, and the schedule and the log are s
   const pi = await startPi()
   await pi.session.prompt(`/ebb install ${join(dir, 'es.json')}`)
   const first = pi.screen.band?.[0]
-  expect(first).toMatch(/(cmd|super)\+y Forgot {2}(cmd|super)\+u Got it {2}(cmd|super)\+i Skip/)
+  expect(pi.screen.band?.[1]).toMatch(/^⎿ {2}(cmd|super)\+y Forgot {2}(cmd|super)\+u Got it {2}(cmd|super)\+i Skip/)
 
   await pi.press('super+y')
-  expect(pi.screen.band?.[0]).toMatch(/— (heart|hand).*(cmd|super)\+y Next/)
+  expect(pi.screen.band?.[0]).toMatch(/— (heart|hand)/)
+  expect(pi.screen.band?.[1]).toMatch(/^⎿ {2}(cmd|super)\+y Next$/) // in the place of Forgot
   await pi.press('super+u') // Got it does nothing while the answer is open
   await pi.press('super+y')
   expect(pi.screen.band?.[0]).not.toBe(first)
@@ -192,12 +193,13 @@ test('a shortcut grades the card in the band, and the schedule and the log are s
   expect(await readdir(join(dir, 'ebb', 'log', month!))).toHaveLength(1)
 })
 
-/** A left click on the band at the first column of `label`, as pi's fullscreen mode passes it. */
-const click = (screen: Screen, label: string) => {
-  const line = screen.widget?.render(160)[0] ?? ''
-  const x = stripTerminalSequences(line).indexOf(label)
+/** A left click at the first column of `label` on the button row, or `rowsAbove` it, as pi's fullscreen mode passes it. */
+const click = (screen: Screen, label: string, { width = 160, rowsAbove = 0 } = {}) => {
+  const lines = screen.widget?.render(width) ?? []
+  const y = lines.length - 1 - rowsAbove
+  const x = stripTerminalSequences(lines.at(-1) ?? '').indexOf(label)
   if (x < 0) throw new Error(`no ${label} in the band`)
-  const event = { type: 'click', button: 'left', x, y: 0, screenX: x, screenY: 0, width: 160, height: 1 }
+  const event = { type: 'click', button: 'left', x, y, screenX: x, screenY: y, width, height: lines.length }
   return screen.widget?.handleMouse?.({ ...event, shift: false, alt: false, ctrl: false, clickCount: 1 })
 }
 
@@ -206,12 +208,29 @@ test('a click on a button of the band grades the card as its key does', async ()
   await pi.session.prompt(`/ebb install ${join(dir, 'es.json')}`)
   const first = pi.screen.band?.[0]
 
+  expect(click(pi.screen, '⎿')).toBeUndefined()
+  expect(click(pi.screen, 'Got it', { rowsAbove: 1 })).toBeUndefined() // the text above the button: the click stays with pi
   expect(click(pi.screen, 'Got it')).toEqual({ handled: true })
 
   // A click runs its action without waiting, as pi's mouse dispatch does.
   await vi.waitFor(() => expect(pi.screen.band?.[0]).not.toBe(first))
   expect(await reps()).toBe(1)
-  expect(click(pi.screen, '│')).toBeUndefined() // not a button: the click stays with pi
+})
+
+test('a long card wraps, so its answer shows whole and its buttons still take clicks', async () => {
+  const back = 'a phrase that goes on well past the edge of a narrow terminal'
+  const deck = { ...JSON.parse(DECK), notes: [{ front: 'una frase que sigue y sigue sin parar', back }] }
+  await writeFile(join(dir, 'es.json'), JSON.stringify(deck))
+  const pi = await startPi()
+  await pi.session.prompt(`/ebb install ${join(dir, 'es.json')}`)
+  await pi.press('super+y')
+
+  const width = 30
+  const rows = pi.screen.widget!.render(width).map(row => stripTerminalSequences(row).trim())
+  expect(rows.slice(0, -1).join(' ')).toContain(back)
+  expect(rows.at(-1)).toMatch(/Next$/)
+  expect(click(pi.screen, 'Next', { width, rowsAbove: 1 })).toBeUndefined()
+  expect(click(pi.screen, 'Next', { width })).toEqual({ handled: true })
 })
 
 test('keys set in pi.json replace the default ones, and hiding the band keeps them', async () => {
@@ -219,7 +238,7 @@ test('keys set in pi.json replace the default ones, and hiding the band keeps th
   await writeFile(join(dir, 'ebb', 'pi.json'), JSON.stringify({ keys: { got: 'ctrl+2' } }))
   const pi = await startPi()
   await pi.session.prompt(`/ebb install ${join(dir, 'es.json')}`)
-  expect(pi.screen.band?.[0]).toMatch(/ctrl\+2 Got it/)
+  expect(pi.screen.band?.[1]).toMatch(/ctrl\+2 Got it/)
 
   await pi.press('ctrl+2')
   expect(await reps()).toBe(1)

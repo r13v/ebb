@@ -94,7 +94,10 @@ const GRADES = [
   { rating: 3, hotkey: 'u', label: 'Got it' },
 ] as const
 
-/** The card in the band, or nothing while the cards are paused or none is chosen. */
+/**
+ * The card in the band, or nothing while the cards are paused or none is chosen. The buttons have their
+ * own row, so the length of the text does not move them, and Next takes the place of Forgot.
+ */
 const cardTree = async ($: $, { Box, Text, Button }: ReturnType<$['ui']['resolve']>) => {
   // Reading the state value subscribes the band to it, so a new card redraws it.
   await read($, band)
@@ -107,37 +110,41 @@ const cardTree = async ($: $, { Box, Text, Button }: ReturnType<$['ui']['resolve
   const f = v.face
   if (v.isRevealed)
     return (
-      <Box gap={2} flexWrap="wrap">
+      <Box flexDirection="column">
         <Text>
           <Text bold>{f.ask}</Text> — {f.answer}
           {f.hint && <Text dimColor> ({f.hint})</Text>}
         </Text>
-        <Text dimColor>│</Text>
-        <Button
-          key="next"
-          hotkey="y"
-          plain
-          variant="primary"
-          label="Next"
-          onPress={async () => session.next(await hostOf($))}
-        />
+        <Box gap={2}>
+          <Text dimColor>⎿</Text>
+          <Button
+            key="next"
+            hotkey="y"
+            plain
+            variant="primary"
+            label="Next"
+            onPress={async () => session.next(await hostOf($))}
+          />
+        </Box>
       </Box>
     )
 
   return (
-    <Box gap={2} flexWrap="wrap">
+    <Box flexDirection="column">
       <Text bold>{f.ask}</Text>
-      <Text dimColor>│</Text>
-      {GRADES.map(g => (
-        <Button
-          key={`g${g.rating}`}
-          hotkey={g.hotkey}
-          plain
-          label={g.label}
-          onPress={() => void gradeCurrent($, g.rating)}
-        />
-      ))}
-      <Button key="skip" hotkey="i" plain label="Skip" onPress={async () => session.skip(await hostOf($))} />
+      <Box gap={2}>
+        <Text dimColor>⎿</Text>
+        {GRADES.map(g => (
+          <Button
+            key={`g${g.rating}`}
+            hotkey={g.hotkey}
+            plain
+            label={g.label}
+            onPress={() => void gradeCurrent($, g.rating)}
+          />
+        ))}
+        <Button key="skip" hotkey="i" plain label="Skip" onPress={async () => session.skip(await hostOf($))} />
+      </Box>
     </Box>
   )
 }
