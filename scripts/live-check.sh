@@ -16,7 +16,7 @@ id=$(ctl session new --parent "$AGTERM_SESSION_ID" --cwd "$root" --name ebb-live
 trap 'ctl session close --target "$id" >/dev/null' EXIT
 
 # The band and the footer: the lines above and below the prompt.
-screen() { ctl session text --target "$id" | grep -v '^[[:space:]]*$' | tail -6; }
+screen() { ctl session text --target "$id" | grep -v '^[[:space:]]*$' | tail -7; }
 
 # The footer button shows once the mod has loaded.
 for _ in $(seq 30); do
